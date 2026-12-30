@@ -1,6 +1,6 @@
 # DictaTrio
 
-[简体中文](README.md) · [Build from source](#build-from-source) · [MIT license](LICENSE)
+[Download](https://github.com/tao1587/DictaTrio/releases/latest) · [简体中文](README.md) · [Build from source](#build-from-source) · [MIT license](LICENSE)
 
 DictaTrio is a native macOS menu bar app for dictation, floating bilingual captions and voice conversations with Gemini. The interface is in Simplified Chinese.
 
@@ -26,6 +26,14 @@ Use the shortcuts while DictaTrio is active. Switching modes ends and saves the 
 
 The screenshots show sample text in the app’s native windows.
 
+## Install
+
+Download **DictaTrio.zip** from the [latest release](https://github.com/tao1587/DictaTrio/releases/latest), unzip it and drag DictaTrio.app to Applications. It runs on Apple silicon and Intel Macs with macOS 14.6 or later. Enter your [Gemini API key](https://aistudio.google.com/) under **API 与模型**.
+
+For optional direct input, unzip **DictaTrioVoice.zip**, place `LiveBuddyVoice.app` in `~/Library/Input Methods/`, sign out and back in, then add DictaTrio Voice in Keyboard settings. Update both components from the same release. The app checks that the input method uses the same signing certificate.
+
+Both apps are self-signed and have not been notarized by Apple. To verify the downloads, put both ZIPs and `SHA256SUMS` in one directory and run `shasum -a 256 -c SHA256SUMS`.
+
 ## Build from source
 
 The app targets macOS 14.6 and later. The unit test targets require macOS 26.1 or later. The build and tests were verified with Xcode 27.1 on macOS 27.3.1.
@@ -47,6 +55,12 @@ xcodebuild test -project DictaTrio.xcodeproj -scheme DictaTrio \
   -destination 'platform=macOS' -only-testing:DictaTrioTests \
   CODE_SIGNING_ALLOWED=NO
 ```
+
+## Packaging and releases
+
+The [Swift workflow](https://github.com/tao1587/DictaTrio/actions/workflows/swift.yml) runs unit tests on branch pushes and pull requests. Successful pushes also produce a `DictaTrio-macOS` artifact with both universal ZIPs and their checksums.
+
+Push a new version tag such as `v1.0.1`, or select **Actions → Swift → Run workflow** on `main` and enter a new tag. After testing and packaging, the workflow publishes both ZIPs, checksums and release notes to GitHub Releases.
 
 ## Data and permissions
 

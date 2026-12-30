@@ -7,11 +7,24 @@ trap 'rm -rf "$stage"' EXIT
 app="$stage/LiveBuddyVoice.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" dist
 cp VoiceInputMethod/Info.plist "$app/Contents/"
-shared=(-parse-as-library -target "$(uname -m)-apple-macosx14.6" -default-isolation MainActor -O DictaTrio/Services/VoiceInputBridge.swift)
-xcrun swiftc "${shared[@]}" VoiceInputMethod/VoiceInput.swift -o "$app/Contents/MacOS/LiveBuddyVoice"
-xcrun swiftc "${shared[@]}" DictaTrio/Services/VoiceInputSource.swift VoiceInputMethod/Setup.swift -o "$stage/setup"
+cp LICENSE "$app/Contents/Resources/LICENSE"
+if [[ -n "${DICTATRIO_VERSION:-}" ]]; then
+    plutil -replace CFBundleShortVersionString -string "$DICTATRIO_VERSION" "$app/Contents/Info.plist"
+fi
+shared=(-parse-as-library -default-isolation MainActor -O DictaTrio/Services/VoiceInputBridge.swift)
+archs=("$(uname -m)")
+if [[ "${DICTATRIO_UNIVERSAL:-0}" == 1 ]]; then archs=(arm64 x86_64); fi
+slices=()
+for arch in "${archs[@]}"; do
+    xcrun swiftc "${shared[@]}" -target "$arch-apple-macosx14.6" VoiceInputMethod/VoiceInput.swift -o "$stage/$arch"
+    slices+=("$stage/$arch")
+done
+xcrun lipo -create "${slices[@]}" -output "$app/Contents/MacOS/LiveBuddyVoice"
+xcrun swiftc "${shared[@]}" -target "$(uname -m)-apple-macosx14.6" DictaTrio/Services/VoiceInputSource.swift VoiceInputMethod/Setup.swift -o "$stage/setup"
 "$stage/setup" icon "$app/Contents/Resources/Microphone.tiff"
-codesign -f --options runtime --sign "$identity" "$app"
+sign_args=(--options runtime --sign "$identity")
+if [[ -n "${DICTATRIO_KEYCHAIN:-}" ]]; then sign_args+=(--keychain "$DICTATRIO_KEYCHAIN"); fi
+codesign -f "${sign_args[@]}" "$app"
 codesign --verify --deep --strict "$app"
 ditto -c -k --norsrc --noextattr --keepParent "$app" "$stage/DictaTrioVoice.zip"
 cp "$stage/DictaTrioVoice.zip" dist/DictaTrioVoice.zip

@@ -2,22 +2,98 @@ name: Swift
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
+    tags: ['v*']
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Publish from main with a new version tag (e.g. v1.0.1)'
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+env:
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_type == 'tag' && github.ref_name || '' }}
+
 jobs:
-  test:
+  build:
     runs-on: macos-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build DictaTrio and run unit tests
+      - name: Check manual release source
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main || -z "$RELEASE_TAG" ]]; then
+            echo 'Select main and enter a version tag such as v1.0.1.' >&2
+            exit 1
+          fi
+      - name: Run unit tests
         run: |
           xcodebuild test -project DictaTrio.xcodeproj -scheme DictaTrio \
             -destination 'platform=macOS' -only-testing:DictaTrioTests \
             CODE_SIGNING_ALLOWED=NO
+      - name: Build and verify universal macOS packages
+        if: github.event_name != 'pull_request'
+        run: bash scripts/package-release.sh "$RELEASE_TAG"
+      - name: Upload app, input method and checksums
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: DictaTrio-macOS
+          path: |
+            dist/DictaTrio.zip
+            dist/DictaTrioVoice.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: release-${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: DictaTrio-macOS
+          path: dist
+      - name: Publish GitHub Release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" --jq '.[].ref')
+            if grep -Fxq "refs/tags/$RELEASE_TAG" <<<"$refs"; then
+              echo "Tag $RELEASE_TAG already exists. Choose a new version." >&2
+              exit 1
+            fi
+            target=(--target "$GITHUB_SHA")
+          else
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$GITHUB_SHA"
+            target=(--verify-tag)
+          fi
+          cat > notes.md <<'NOTES'
+          语音输入与改写、实时双语字幕和 Gemini Live 对话。适用于 macOS 14.6 及以上版本，支持 Apple 芯片和 Intel Mac。
+
+          - 下载 **DictaTrio.zip**，解压后将 DictaTrio.app 拖到「应用程序」。首次使用时在「API 与模型」中配置 Gemini。
+          - **DictaTrioVoice.zip** 是可选的直输输入法。将解压出的 LiveBuddyVoice.app 放入 `~/Library/Input Methods/`，重新登录后在键盘输入源中添加 DictaTrio Voice。
+          - 两个组件使用本次构建专用的自签证书，未经 Apple 公证。启用直输时，请从本次发布同时下载并更新两个组件。
+          - `SHA256SUMS` 用于校验下载文件。
+
+          **macOS 14.6+ · Apple silicon and Intel.** Install DictaTrio.zip for dictation, bilingual captions and Gemini Live chat. For optional direct input, use DictaTrioVoice.zip from the same release. Both apps are self-signed and not notarized by Apple.
+          NOTES
+          gh release create "$RELEASE_TAG" DictaTrio.zip DictaTrioVoice.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" "${target[@]}" --title "DictaTrio $RELEASE_TAG" \
+            --notes "$(cat notes.md)" --generate-notes
