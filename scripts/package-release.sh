@@ -32,7 +32,12 @@ cp LICENSE "$app/Contents/Resources/LICENSE"
 # Use an isolated keychain for this build. Never export a signing key with the archives.
 pass=$(/usr/bin/openssl rand -hex 32)
 security create-keychain -p "$pass" "$keychain"
+security set-keychain-settings -lut 1800 "$keychain"
 security unlock-keychain -p "$pass" "$keychain"
+if [[ "${DICTATRIO_RUNNER:-}" == github-hosted ]]; then
+    # Hosted runners search a provisioned list even when codesign receives --keychain.
+    security list-keychains -d user -s "$keychain"
+fi
 /usr/bin/openssl req -new -newkey rsa:2048 -nodes -x509 -sha256 -days 3650 \
     -subj "/CN=DictaTrio $version" -addext 'basicConstraints=critical,CA:FALSE' \
     -addext 'keyUsage=critical,digitalSignature' -addext 'extendedKeyUsage=critical,codeSigning' \
@@ -41,8 +46,13 @@ security unlock-keychain -p "$pass" "$keychain"
     -out "$stage/identity.p12" -passout stdin <<<"$pass"
 security import "$stage/identity.p12" -k "$keychain" -P "$pass" -T /usr/bin/codesign >/dev/null
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" >/dev/null
+security unlock-keychain -p "$pass" "$keychain"
 unset pass
-signer=$(/usr/bin/openssl x509 -in "$stage/cert" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)
+signer="DictaTrio $version"
+if ! security find-identity -p codesigning "$keychain" | grep -Fq "\"$signer\""; then
+    echo 'Temporary keychain did not return a code signing identity.' >&2
+    exit 1
+fi
 codesign -f --timestamp=none --keychain "$keychain" --sign "$signer" \
     --entitlements DictaTrio/DictaTrio.entitlements "$app"
 DICTATRIO_SIGN_IDENTITY="$signer" DICTATRIO_KEYCHAIN="$keychain" DICTATRIO_UNIVERSAL=1 \

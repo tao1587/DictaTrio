@@ -41,6 +41,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
       - name: Build and verify universal macOS packages
         if: github.event_name != 'pull_request'
+        env:
+          DICTATRIO_RUNNER: ${{ runner.environment }}
         run: bash scripts/package-release.sh "$RELEASE_TAG"
       - name: Upload app, input method and checksums
         if: github.event_name != 'pull_request'
