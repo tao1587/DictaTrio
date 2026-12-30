@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>com.dotsdev.inputmethod.LiveBuddyVoice</string>
+    <key>CFBundleName</key><string>DictaTrio Voice</string>
+    <key>CFBundleDisplayName</key><string>DictaTrio Voice</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleExecutable</key><string>LiveBuddyVoice</string>
+    <key>CFBundleIconFile</key><string>Microphone.tiff</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>LSMinimumSystemVersion</key><string>14.6</string>
+    <key>LSUIElement</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>InputMethodConnectionName</key><string>LiveBuddyVoice_Connection</string>
+    <key>InputMethodServerControllerClass</key><string>DictaTrioInputController</string>
+    <key>TISInputSourceID</key><string>com.dotsdev.inputmethod.LiveBuddyVoice</string>
+    <key>TISIntendedLanguage</key><string>en</string>
+    <key>TISIconIsTemplate</key><true/>
+    <key>tsInputMethodCharacterRepertoireKey</key><array><string>Latn</string><string>Hans</string><string>Hant</string></array>
+    <key>tsInputMethodIconFileKey</key><string>Microphone.tiff</string>
+</dict>
+</plist>
